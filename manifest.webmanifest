@@ -1,6 +1,6 @@
 {
   "name": "Agenda Familiar",
-  "short_name": "Agenda",
+  "short_name": "Agenda Familiar",
   "description": "Agenda compartida de la familia, por mes, día y hora.",
   "lang": "es",
   "start_url": "./",
