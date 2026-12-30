@@ -1,5 +1,5 @@
-// Agenda Familiar: envía las notificaciones. Lo corre GitHub cada 15 minutos.
-// Avisa de: actividades nuevas o cambiadas, 1 hora antes de las que tienen hora,
+// Agenda Familiar: envía las notificaciones. Lo corre GitHub cada 5 minutos (despertador de cron-job.org).
+// Avisa de: actividades nuevas o cambiadas, el recordatorio elegido (5, 10, 15 o 30 min) antes de las que tienen hora,
 // y un resumen de lo de mañana a partir de las 7 p.m. (hora de Guatemala).
 import admin from "firebase-admin";
 
@@ -65,16 +65,18 @@ for (const a of acts) {
   queue(a, isNew ? `${who} agregó una actividad` : `${who} cambió una actividad`, `${a.title} · ${when(a)}`, actor, "c-" + a.id);
 }
 
-// 2) Una hora antes (solo las que tienen hora y no están hechas)
+// 2) Recordatorio antes de la hora (el que eligieron: 5, 10, 15 o 30 min; 15 si no eligieron)
 const sentKeys = [];
 for (const a of acts) {
   const s = startMs(a);
   if (!s || a.done) continue;
   const left = s - now;
-  if (left > HOUR || left < -10 * 60e3) continue;
-  const key = `h1_${a.id}_${a.date}_${a.time.replace(":", "")}`;
+  const mins = [5, 10, 15, 30].includes(a.aviso) ? a.aviso : 15;
+  const ANTES = mins * 60e3;
+  if (left > ANTES + 60e3 || left < -10 * 60e3) continue; // margen de 1 min por si GitHub arranca un poco antes
+  const key = `m${mins}_${a.id}_${a.date}_${a.time.replace(":", "")}`;
   if ((await db.doc("avisos/" + key).get()).exists) continue;
-  queue(a, left > 5 * 60e3 ? `En ${Math.round(left / 60e3)} min` : "Ya casi", `${a.title} · ${fmtTime(a.time)}`, null, "r-" + a.id);
+  queue(a, left > 90e3 ? `En ${Math.round(left / 60e3)} min` : "Ya casi", `${a.title} · ${fmtTime(a.time)}`, null, "r-" + a.id);
   sentKeys.push(key);
 }
 

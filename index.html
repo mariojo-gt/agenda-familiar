@@ -227,6 +227,15 @@ input[type=text],input[type=email],input[type=date],input[type=time]{font:inheri
       <label>Fecha<input type="date" id="f-date" required></label>
       <label>Hora (opcional)<input type="time" id="f-time"></label>
     </div>
+    <div class="field" id="avisoWrap" hidden>
+      <span class="lbl">Recordarme antes</span>
+      <div class="seg" id="f-aviso" role="group" aria-label="Recordarme antes">
+        <button type="button" data-m="5" aria-pressed="false">5 min</button>
+        <button type="button" data-m="10" aria-pressed="false">10 min</button>
+        <button type="button" data-m="15" aria-pressed="true">15 min</button>
+        <button type="button" data-m="30" aria-pressed="false">30 min</button>
+      </div>
+    </div>
     <label class="check"><input type="checkbox" id="f-multi"> Dura varios días</label>
     <label id="endWrap" hidden>Hasta<input type="date" id="f-end"></label>
 
@@ -348,7 +357,8 @@ const LOCK = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" wi
 
 // ---- Estado ----
 let me = null, isAdmin = false, items = [], profiles = {}, members = [], config = {}, loaded = false, showPast = false;
-let editing = null, delArmed = false, unsubs = [], formMode = "nota", formPara = "todos";
+let editing = null, delArmed = false, unsubs = [], formMode = "nota", formPara = "todos", formAviso = 15;
+const AVISOS = [5, 10, 15, 30];
 let snapTodos = new Map(), snapMine = new Map();
 
 // Personas de la familia (por correo)
@@ -595,6 +605,11 @@ function setMode(mode){
   $("#listEd").hidden = mode !== "lista";
   if(mode === "lista" && !$("#taskEd").children.length) addTaskRow("", false, true);
 }
+function setAviso(m){
+  formAviso = AVISOS.includes(m) ? m : 15;
+  document.querySelectorAll("#f-aviso button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.m) === formAviso)));
+}
+function updateAvisoVis(){ $("#avisoWrap").hidden = !$("#f-time").value; }
 function addTaskRow(text, done, focus){
   const li = el("li", done ? "ok" : "");
   const b = el("button", "tbox"); b.type = "button"; b.setAttribute("role","checkbox"); b.setAttribute("aria-checked", String(!!done)); b.setAttribute("aria-label","Hecha");
@@ -666,6 +681,7 @@ function openSheet(ev, date, end){
   $("#f-title").value = ev?.title || "";
   $("#f-date").value = ev?.date || date || todayStr();
   $("#f-time").value = ev?.time || "";
+  setAviso(ev?.aviso || 15); updateAvisoVis();
   const multi = !!(ev?.endDate || end);
   $("#f-multi").checked = multi; $("#endWrap").hidden = !multi;
   $("#f-end").value = ev?.endDate || end || "";
@@ -687,6 +703,9 @@ function openSheet(ev, date, end){
 function closeSheet(){ $("#sheet").hidden = true; if($("#menu").hidden) $("#scrim").hidden = true; editing = null; }
 
 $("#segNota").addEventListener("click", () => setMode("nota"));
+document.querySelectorAll("#f-aviso button").forEach(b => b.addEventListener("click", () => setAviso(Number(b.dataset.m))));
+$("#f-time").addEventListener("input", updateAvisoVis);
+$("#f-time").addEventListener("change", updateAvisoVis);
 $("#segLista").addEventListener("click", () => setMode("lista"));
 $("#addTask").addEventListener("click", () => addTaskRow("", false, true));
 $("#form").addEventListener("input", updateGcal);
@@ -727,6 +746,7 @@ $("#form").addEventListener("submit", e => {
     note: formMode === "nota" ? $("#f-note").value.trim() : "",
     tareas: formMode === "lista" ? readTasks() : [],
     para,
+    aviso: formAviso,
     done: editing?.done || false,
     by: editing?.by || me.uid,
     editedBy: me.uid,
@@ -763,7 +783,7 @@ function updateNotifUI(){
   if(!config.vapidKey){ st.textContent = isAdmin ? "Falta pegar la clave de notificaciones de Firebase." : "Las notificaciones todavía no están configuradas."; return; }
   if(Notification.permission === "denied"){ st.textContent = "Las notificaciones están bloqueadas para esta app. Actívalas en los ajustes del teléfono."; return; }
   const on = Notification.permission === "granted" && store.get("fcmToken");
-  st.textContent = on ? "Activadas en este teléfono: actividades nuevas, cambios, 1 hora antes y un resumen de mañana a las 7 p.m." : "Recibe avisos de actividades nuevas, cambios y recordatorios.";
+  st.textContent = on ? "Activadas en este teléfono: actividades nuevas, cambios, el recordatorio antes de cada actividad y un resumen de mañana a las 7 p.m." : "Recibe avisos de actividades nuevas, cambios y recordatorios.";
   btn.textContent = on ? "Desactivar en este teléfono" : "Activar en este teléfono";
   btn.hidden = false;
 }
